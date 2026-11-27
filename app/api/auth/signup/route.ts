@@ -1,33 +1,76 @@
 import { NextResponse } from "next/server";
-import { createUser, createSession } from "@/lib/db/auth";
+import { authStoreReady, createSession, createUser } from "@/lib/db/auth";
 import { setSessionCookie } from "@/lib/auth-session";
+import { signupSchema } from "@/lib/validation";
+import { AUTH_RATE_LIMITS } from "@/lib/constants";
+import { clientKey, rateLimit, sweepRateLimits } from "@/lib/rate-limit";
+import { logServerError } from "@/lib/log";
+
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const DUPLICATE = "Could not create that account. If you already have one, sign in.";
+
 export async function POST(request: Request) {
+  sweepRateLimits();
+
+  const limited = rateLimit(
+    `signup:${clientKey(request)}`,
+    AUTH_RATE_LIMITS.signup.limit,
+    AUTH_RATE_LIMITS.signup.windowMs
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Too many accounts from here. Try again later." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
+    );
+  }
+
+  if (!authStoreReady()) {
+    return NextResponse.json(
+      { error: "Accounts are not configured on this deployment." },
+      { status: 503 }
+    );
+  }
+
+  let body: unknown;
   try {
-    const body = await request.json();
-    const { email, name, password } = body as { email?: string; name?: string; password?: string };
-    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
-      return NextResponse.json({ error: "Email and password required" }, { status: 400 });
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Could not read that request." }, { status: 400 });
+  }
+
+  const parsed = signupSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Check the form and try again." },
+      { status: 400 }
+    );
+  }
+
+  const { email, password } = parsed.data;
+  const name = parsed.data.name?.trim() || "friend";
+
+  try {
+    const result = await createUser(email, name, password);
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.reason === "duplicate" ? DUPLICATE : "Accounts are unavailable right now." },
+        { status: result.reason === "duplicate" ? 409 : 503 }
+      );
     }
-    const displayName = (typeof name === "string" && name.trim()) ? name.trim() : email.split("@")[0] || "User";
-    if (password.length < 8) {
-      return NextResponse.json({ error: "Password must be at least 8 characters" }, { status: 400 });
-    }
-    const user = await createUser(email, displayName, password);
-    if (!user) {
-      return NextResponse.json({ error: "Database unavailable or email already registered" }, { status: 500 });
-    }
-    const session = await createSession(user.id);
+
+    const session = await createSession(result.user.id);
     if (!session) {
-      return NextResponse.json({ error: "Failed to create session" }, { status: 500 });
+      return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
+
     await setSessionCookie(session.session_token);
     return NextResponse.json({
-      user: { id: user.id, email: user.email, name: user.name },
+      user: { id: result.user.id, email: result.user.email, name: result.user.name },
     });
-  } catch (e) {
-    console.error("Signup error:", e);
-    return NextResponse.json({ error: "Signup failed" }, { status: 500 });
+  } catch (error) {
+    logServerError("signup", error);
+    return NextResponse.json({ error: "Accounts are unavailable right now." }, { status: 500 });
   }
 }

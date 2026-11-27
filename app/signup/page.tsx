@@ -1,200 +1,88 @@
-"use client";
-
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Input } from "@/components/ui/input";
-import { Mail, User, Lock, AlertCircle } from "lucide-react";
-import { Logo } from "@/components/logo";
-import { useSession } from "@/lib/contexts/session-context";
+import { redirect } from "next/navigation";
+import AuthForm from "@/components/auth/AuthForm";
+import BlotMark from "@/components/blot/BlotMark";
+import { getSession } from "@/lib/auth-session";
 
-function SignupForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { signIn } = useSession();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+export const dynamic = "force-dynamic";
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+export const metadata: Metadata = {
+  title: "Make an account — Blot",
+  description: "Create an account so Blot has somewhere to put your key.",
+};
 
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters");
-      return;
-    }
-
-    setIsLoading(true);
-    const redirect = searchParams.get("redirect") || "/dashboard";
-
-    try {
-      const res = await fetch("/api/auth/signup", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          name: name.trim() || email.split("@")[0] || "User",
-          password,
-        }),
-        credentials: "include",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data?.error || "Something went wrong. Please try again.");
-        setIsLoading(false);
-        return;
-      }
-      if (data?.user) signIn(data.user);
-      router.push(redirect);
-    } catch {
-      setError("Something went wrong. Please try again.");
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md p-8 shadow-xl border border-border rounded-xl">
-        <div className="flex flex-col items-center space-y-6 mb-8">
-          <Link href="/" className="focus:outline-none">
-            <Logo className="h-12 w-auto" />
-          </Link>
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-foreground">Create account</h1>
-            <p className="text-muted-foreground mt-2">
-              Join Zenly and start your wellness journey
-            </p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="mb-6 p-3 bg-destructive/10 border border-destructive/30 rounded-lg flex items-center gap-2 text-destructive text-sm">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-2">
-            <label htmlFor="name" className="text-sm font-medium text-foreground">
-              Name
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <User className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="pl-10"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="email" className="text-sm font-medium text-foreground">
-              Email
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="pl-10"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="password" className="text-sm font-medium text-foreground">
-              Password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-10"
-                required
-                minLength={8}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">At least 8 characters</p>
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">
-              Confirm password
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="••••••••"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                className="pl-10"
-                required
-                minLength={8}
-              />
-            </div>
-          </div>
-
-          <Button
-            type="submit"
-            className="w-full py-2.5 font-medium rounded-lg"
-            disabled={isLoading}
-          >
-            {isLoading ? "Creating account..." : "Sign up"}
-          </Button>
-        </form>
-
-        <div className="mt-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Already have an account?{" "}
-            <Link href="/login" className="font-medium text-foreground hover:text-muted-foreground">
-              Sign in
-            </Link>
-          </p>
-        </div>
-      </Card>
-    </div>
-  );
+function safeNext(value: string | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/chat";
+  return value;
 }
 
-export default function SignupPage() {
+export default async function SignupPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const user = await getSession();
+  if (user) redirect("/chat");
+
+  const params = await searchParams;
+  const next = safeNext(params.next);
+
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>}>
-      <SignupForm />
-    </Suspense>
+    <main className="paper-grid min-h-dvh">
+      <div className="site-shell flex min-h-dvh flex-col py-6">
+        <header className="masthead">
+          <Link href="/" className="wordmark" aria-label="Blot home">
+            <BlotMark />
+            <span>Blot</span>
+          </Link>
+          <Link href="/" className="mono underline-offset-4 hover:underline">
+            back to the paper
+          </Link>
+        </header>
+
+        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1fr_26rem]">
+          <section>
+            <p className="kicker">one minute, one key</p>
+            <h1 className="display mt-3 text-[clamp(2.8rem,8vw,5.4rem)]">
+              Make a
+              <br />
+              blot.
+            </h1>
+            <p className="lead mt-5 max-w-[30rem]">
+              A name, an email, a password. That is the whole file. No phone number, no
+              birthday, no &ldquo;wellness profile&rdquo;, no questionnaire about your
+              childhood.
+            </p>
+            <ul className="mt-6 max-w-[26rem] border-t-2 border-[color:var(--ink)]">
+              {[
+                "no chat history stored",
+                "one httpOnly session cookie",
+                "delete the account whenever",
+              ].map((item) => (
+                <li
+                  key={item}
+                  className="flex items-center gap-3 border-b border-dashed border-[color:var(--rule)] py-2.5 text-[0.875rem]"
+                >
+                  <span className="mono font-bold" aria-hidden="true">
+                    +
+                  </span>
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="sheet crop p-5 sm:p-6">
+            <AuthForm mode="signup" next={next} />
+          </section>
+        </div>
+
+        <footer className="mono flex flex-wrap justify-between gap-2 border-t-2 border-[color:var(--ink)] pt-3 text-[color:var(--grey-2)]">
+          <span>a supportive blob, not a doctor</span>
+          <span>by continuing you accept that Blot is a piece of paper</span>
+        </footer>
+      </div>
+    </main>
   );
 }

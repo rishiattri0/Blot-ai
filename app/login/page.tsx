@@ -1,138 +1,75 @@
-"use client";
-
-import { Suspense, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import type { Metadata } from "next";
 import Link from "next/link";
-import { Input } from "@/components/ui/input";
-import { Lock, Mail, AlertCircle } from "lucide-react";
-import { Logo } from "@/components/logo";
-import { useSession } from "@/lib/contexts/session-context";
+import { redirect } from "next/navigation";
+import AuthForm from "@/components/auth/AuthForm";
+import BlotMark from "@/components/blot/BlotMark";
+import { getSession } from "@/lib/auth-session";
 
-function LoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const { signIn } = useSession();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+export const dynamic = "force-dynamic";
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-    setIsLoading(true);
-    const redirect = searchParams.get("redirect") || "/dashboard";
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-        credentials: "include",
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data?.error || "Invalid email or password");
-        setIsLoading(false);
-        return;
-      }
-      if (data?.user) signIn(data.user);
-      router.push(redirect);
-    } catch {
-      setError("Invalid email or password");
-      setIsLoading(false);
-    }
-  };
+export const metadata: Metadata = {
+  title: "Sign in — Blot",
+  description: "Sign in to open a session with Blot.",
+};
 
-  return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md p-8 shadow-xl border border-border rounded-xl">
-        <div className="flex flex-col items-center space-y-6 mb-8">
-          <Link href="/" className="focus:outline-none">
-            <Logo className="h-12 w-auto" />
-          </Link>
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-foreground">Sign in</h1>
-            <p className="text-muted-foreground mt-2">Your mental wellness companion</p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="mb-6 p-3 bg-destructive/10 border border-destructive/30 rounded-lg flex items-center gap-2 text-destructive text-sm">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div className="space-y-2">
-            <label htmlFor="email" className="text-sm font-medium text-foreground">
-              Email
-            </label>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="email"
-                type="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="pl-10"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label htmlFor="password" className="text-sm font-medium text-foreground">
-                Password
-              </label>
-              <Link href="#" className="text-sm font-medium text-primary hover:underline">
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <Input
-                id="password"
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="pl-10"
-                required
-              />
-            </div>
-          </div>
-
-          <Button type="submit" className="w-full py-2.5 font-medium rounded-lg" disabled={isLoading}>
-            {isLoading ? "Signing in..." : "Sign in"}
-          </Button>
-        </form>
-
-        <div className="mt-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-medium text-foreground hover:text-muted-foreground">
-              Sign up
-            </Link>
-          </p>
-        </div>
-      </Card>
-    </div>
-  );
+function safeNext(value: string | undefined): string {
+  if (!value || !value.startsWith("/") || value.startsWith("//")) return "/chat";
+  return value;
 }
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const user = await getSession();
+  if (user) redirect("/chat");
+
+  const params = await searchParams;
+  const next = safeNext(params.next);
+
   return (
-    <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-background"><div className="animate-pulse text-muted-foreground">Loading...</div></div>}>
-      <LoginForm />
-    </Suspense>
+    <main className="paper-grid min-h-dvh">
+      <div className="site-shell flex min-h-dvh flex-col py-6">
+        <header className="masthead">
+          <Link href="/" className="wordmark" aria-label="Blot home">
+            <BlotMark />
+            <span>Blot</span>
+          </Link>
+          <Link href="/" className="mono underline-offset-4 hover:underline">
+            back to the paper
+          </Link>
+        </header>
+
+        <div className="grid flex-1 items-center gap-10 py-10 lg:grid-cols-[1fr_26rem]">
+          <section>
+            <p className="kicker">the room is this way</p>
+            <h1 className="display mt-3 text-[clamp(2.8rem,8vw,5.4rem)]">
+              Come in.
+              <br />
+              Wipe your
+              <br />
+              feet.
+            </h1>
+            <p className="lead mt-5 max-w-[30rem]">
+              Blot is already on the desk, blinking at the ceiling. Your account is just
+              a key to the room — it is not a profile of you.
+            </p>
+            <p className="hand mt-6 max-w-[22rem] rotate-[-2deg] text-[color:var(--grey)]">
+              nothing you type will be waiting here tomorrow.
+            </p>
+          </section>
+
+          <section className="sheet crop p-5 sm:p-6">
+            <AuthForm mode="login" next={next} />
+          </section>
+        </div>
+
+        <footer className="mono flex flex-wrap justify-between gap-2 border-t-2 border-[color:var(--ink)] pt-3 text-[color:var(--grey-2)]">
+          <span>a supportive blob, not a doctor</span>
+          <span>if today is an emergency, call your local number</span>
+        </footer>
+      </div>
+    </main>
   );
 }

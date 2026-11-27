@@ -3,18 +3,18 @@ import { neon } from "@neondatabase/serverless";
 const connectionString = process.env.DATABASE_URL;
 let client: ReturnType<typeof neon> | null = null;
 
-if (!connectionString) {
-  console.warn("DATABASE_URL is not set. Database features will be disabled.");
-} else {
+if (connectionString) {
   try {
     client = neon(connectionString);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    console.warn(
-      `Failed to initialize database client from DATABASE_URL; falling back to in-memory store. Error: ${message}`
-    );
+  } catch {
+    // Never print the connection string or its error message.
+    console.error("[blot] database client could not be created from DATABASE_URL");
     client = null;
   }
+} else if (process.env.NODE_ENV !== "production") {
+  console.warn(
+    "[blot] DATABASE_URL is not set — development credential fallback is in memory. Production requires Postgres."
+  );
 }
 
 export const sql = client;

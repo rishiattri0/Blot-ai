@@ -1,33 +1,79 @@
 import { NextResponse } from "next/server";
-import { findUserByEmail, verifyPassword, createSession } from "@/lib/db/auth";
+import {
+  DUMMY_PASSWORD_HASH,
+  authStoreReady,
+  createSession,
+  findUserByEmail,
+  verifyPassword,
+} from "@/lib/db/auth";
 import { setSessionCookie } from "@/lib/auth-session";
+import { loginSchema } from "@/lib/validation";
+import { AUTH_RATE_LIMITS } from "@/lib/constants";
+import { clientKey, rateLimit, sweepRateLimits } from "@/lib/rate-limit";
+import { logServerError } from "@/lib/log";
+
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const GENERIC = "That email and password don't match.";
+
 export async function POST(request: Request) {
+  sweepRateLimits();
+
+  const limited = rateLimit(
+    `login:${clientKey(request)}`,
+    AUTH_RATE_LIMITS.login.limit,
+    AUTH_RATE_LIMITS.login.windowMs
+  );
+  if (!limited.ok) {
+    return NextResponse.json(
+      { error: "Too many attempts. Wait a few minutes, then try again." },
+      { status: 429, headers: { "Retry-After": String(limited.retryAfterSeconds) } }
+    );
+  }
+
+  if (!authStoreReady()) {
+    return NextResponse.json(
+      { error: "Sign-in is not configured on this deployment." },
+      { status: 503 }
+    );
+  }
+
+  let body: unknown;
   try {
-    const body = await request.json();
-    const { email, password } = body as { email?: string; password?: string };
-    if (!email || !password || typeof email !== "string" || typeof password !== "string") {
-      return NextResponse.json({ error: "Email and password required" }, { status: 400 });
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: GENERIC }, { status: 401 });
+  }
+
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    // Deliberately identical to a bad password: no account probing.
+    return NextResponse.json({ error: GENERIC }, { status: 401 });
+  }
+
+  try {
+    const user = await findUserByEmail(parsed.data.email);
+    const ok = await verifyPassword(
+      parsed.data.password,
+      user?.password_hash ?? DUMMY_PASSWORD_HASH
+    );
+
+    if (!user || !ok) {
+      return NextResponse.json({ error: GENERIC }, { status: 401 });
     }
-    const user = await findUserByEmail(email);
-    if (!user) {
-      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
-    }
-    const ok = await verifyPassword(password, user.password_hash);
-    if (!ok) {
-      return NextResponse.json({ error: "Invalid email or password" }, { status: 401 });
-    }
+
     const session = await createSession(user.id);
     if (!session) {
-      return NextResponse.json({ error: "Failed to create session" }, { status: 500 });
+      return NextResponse.json({ error: "Could not start a session." }, { status: 500 });
     }
+
     await setSessionCookie(session.session_token);
     return NextResponse.json({
       user: { id: user.id, email: user.email, name: user.name },
     });
-  } catch (e) {
-    console.error("Login error:", e);
-    return NextResponse.json({ error: "Login failed" }, { status: 500 });
+  } catch (error) {
+    logServerError("login", error);
+    return NextResponse.json({ error: "Sign-in is unavailable right now." }, { status: 500 });
   }
 }

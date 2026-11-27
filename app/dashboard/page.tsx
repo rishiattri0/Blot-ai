@@ -1,436 +1,114 @@
-"use client";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import SettingsPanel from "@/components/account/SettingsPanel";
+import BlotMark from "@/components/blot/BlotMark";
+import { getSession } from "@/lib/auth-session";
+import { DISCLAIMER } from "@/lib/constants";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { useRouter } from "next/navigation";
-import {
-  Brain,
-  Activity,
-  Heart,
-  Trophy,
-  Sparkles,
-  MessageSquare,
-  ArrowRight,
-  X,
-  Loader2,
-} from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Container } from "@/components/ui/container";
-import { BentoGrid } from "@/components/ui/bento-grid";
-import { cn } from "@/lib/utils";
-import MoodTracker from "@/components/mood/mood-tracker";
-import MoodSessionsChart from "@/components/mood/mood-sessions-chart";
-import MoodForm from "@/components/mood/mood-form";
-import ActivityLogger from "@/components/activities/activity-logger";
-import ChatAIInsights from "@/components/ai/chat-ai-insights";
-import { format } from "date-fns";
-import { useSession } from "@/lib/contexts/session-context";
-import FooterSection from "@/components/footer";
-import { useDashboard } from "@/hooks/use-dashboard";
-import type { ChatAIInsight } from "@/lib/types";
+export const dynamic = "force-dynamic";
 
-export default function Dashboard() {
-  const [mounted, setMounted] = useState(false);
-  const [currentTime, setCurrentTime] = useState(new Date());
-  const [showMoodModal, setShowMoodModal] = useState(false);
-  const [showActivityLogger, setShowActivityLogger] = useState(false);
+export const metadata: Metadata = {
+  title: "Your file — Blot",
+  description: "Account settings and the short data story.",
+};
 
-  const router = useRouter();
-  const { user, isAuthenticated, loading: sessionLoading } = useSession();
-  const {
-    chatMessages,
-    chatSessions,
-    dailyStats,
-    chatInsights,
-    refreshingStats,
-    loadActivities,
-    fetchDailyStats,
-  } = useDashboard();
+export default async function DashboardPage() {
+  const user = await getSession();
+  if (!user) redirect("/login?next=/dashboard");
 
-  useEffect(() => {
-    if (!sessionLoading && !isAuthenticated) {
-      router.replace("/login?redirect=/dashboard");
-    }
-  }, [isAuthenticated, sessionLoading, router]);
-
-  useEffect(() => {
-    setMounted(true);
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-
-  const handleMoodSubmit = async (data: {
-    moodScore: number;
-    note?: string;
-  }) => {
-    try {
-      const res = await fetch("/api/mood", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ score: data.moodScore, note: data.note }),
-        credentials: "include",
-      });
-      if (res.ok) {
-        setShowMoodModal(false);
-        fetchDailyStats();
-      } else {
-        const err = await res.json().catch(() => ({}));
-        console.error("Mood save error:", err?.error);
-      }
-    } catch (error) {
-      console.error("Error saving mood:", error);
-    }
-  };
-
-  const handleActivityLogged = () => {
-    setShowActivityLogger(false);
-    loadActivities();
-  };
-
-  const wellnessStats = [
-    {
-      title: "Mood Score",
-      value: dailyStats.moodScore ? `${dailyStats.moodScore}%` : "No data",
-      icon: Brain,
-      color: "text-purple-500",
-      bgColor: "bg-purple-500/10",
-      description: "Today's average mood",
-    },
-    {
-      title: "Completion Rate",
-      value: "100%",
-      icon: Trophy,
-      color: "text-yellow-500",
-      bgColor: "bg-yellow-500/10",
-      description: "Perfect completion rate",
-    },
-    {
-      title: "Therapy Sessions",
-      value: `${dailyStats.mindfulnessCount} sessions`,
-      icon: Heart,
-      color: "text-rose-500",
-      bgColor: "bg-rose-500/10",
-      description: "Total sessions completed",
-    },
-    {
-      title: "Today's Activities",
-      value: dailyStats.totalActivities.toString(),
-      icon: Activity,
-      color: "text-blue-500",
-      bgColor: "bg-blue-500/10",
-      description: "Activities completed today",
-    },
-  ];
-
-  if (!mounted || sessionLoading || !isAuthenticated) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-      </div>
-    );
-  }
-
-  const greeting = (() => {
-    const hour = currentTime.getHours();
-    if (hour < 12) return "Good morning";
-    if (hour < 17) return "Good afternoon";
-    if (hour < 21) return "Good evening";
-    return "Good night";
-  })();
+  const memberSince = new Intl.DateTimeFormat("en-GB", {
+    month: "short",
+    year: "numeric",
+  }).format(new Date(user.created_at));
 
   return (
-    <div className="relative min-h-screen bg-background flex flex-col overflow-hidden">
-      {/* Background blobs */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -top-32 -right-32 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-40 -left-20 h-64 w-64 rounded-full bg-emerald-500/10 blur-3xl" />
-      </div>
-
-      <div className="flex-1 relative">
-        <Container className="pt-24 md:pt-28 pb-8 space-y-6 relative">
-
-          {/* Header */}
-          <div className="flex justify-between items-center rounded-2xl border border-border/60 bg-card/80 backdrop-blur-sm px-5 py-4 shadow-sm">
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="space-y-2"
-            >
-              <h1 className="text-3xl font-bold text-foreground">
-                {greeting}, {user?.name || "there"}
-              </h1>
-              <p className="text-muted-foreground">
-                {currentTime.toLocaleDateString("en-US", {
-                  weekday: "long",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </p>
-              <p className="text-sm text-muted-foreground/80">
-                Your daily command center for mental wellness.
-              </p>
-            </motion.div>
+    <main className="paper-grid min-h-dvh">
+      <div className="site-shell py-6">
+        <header className="masthead">
+          <Link href="/" className="wordmark" aria-label="Blot home">
+            <BlotMark />
+            <span>Blot</span>
+          </Link>
+          <div className="flex items-center gap-2">
+            <Link href="/chat" className="btn btn--small btn--bare">
+              the room
+            </Link>
+            <Link href="/privacy" className="btn btn--small">
+              privacy note
+            </Link>
           </div>
+        </header>
 
-          {/* Main Grid */}
-          <BentoGrid className="grid-cols-1 auto-rows-auto gap-4 md:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-10 py-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <section>
+            <p className="kicker">your file</p>
+            <h1 className="display mt-2 text-[clamp(2.6rem,7vw,4.4rem)]">
+              Nothing
+              <br />
+              written
+              <br />
+              down.
+            </h1>
+            <p className="lead mt-4 max-w-[30rem]">
+              This page exists so you can change a name, rotate a password, or remove
+              the account. It is deliberately not a dashboard of your feelings.
+            </p>
 
-            {/* Quick Actions */}
-            <Card className="border-primary/20 bg-card/80 backdrop-blur-sm shadow-sm relative overflow-hidden group transition hover:shadow-md md:col-span-2 xl:col-span-2">
-              <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-primary/10 to-transparent" />
-              <CardContent className="p-6 relative">
-                <div className="space-y-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
-                      <Sparkles className="w-5 h-5 text-primary" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-lg">Quick Actions</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Start your wellness journey
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-3">
-                    <Button
-                      variant="default"
-                      className={cn(
-                        "w-full justify-between items-center p-6 h-auto group/button",
-                        "bg-white text-black hover:bg-white/90 dark:bg-black dark:text-white dark:hover:bg-black/90",
-                        "border border-border/40 dark:border-border/30",
-                        "transition-all duration-200 group-hover:translate-y-[-2px]"
-                      )}
-                      onClick={() => router.push("/chat")}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-black/5 dark:bg-white/10 flex items-center justify-center border border-black/10 dark:border-white/10">
-                          <MessageSquare className="w-4 h-4 text-current" />
-                        </div>
-                        <div className="text-left">
-                          <div className="font-semibold text-current">Start Therapy</div>
-                          <div className="text-xs text-current/80">Begin a new session</div>
-                        </div>
-                      </div>
-                      <div className="opacity-0 group-hover/button:opacity-100 transition-opacity">
-                        <ArrowRight className="w-5 h-5 text-current" />
-                      </div>
-                    </Button>
-
-                    <div className="grid grid-cols-2 gap-3">
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "flex flex-col h-[120px] px-4 py-3 group/mood hover:border-primary/50",
-                          "justify-center items-center text-center",
-                          "transition-all duration-200 group-hover:translate-y-[-2px]"
-                        )}
-                        onClick={() => setShowMoodModal(true)}
-                      >
-                        <div className="w-10 h-10 rounded-full bg-rose-500/10 flex items-center justify-center mb-2">
-                          <Heart className="w-5 h-5 text-rose-500" />
-                        </div>
-                        <div>
-                          <div className="font-medium text-sm">Track Mood</div>
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            How are you feeling?
-                          </div>
-                        </div>
-                      </Button>
-
-                      <Button
-                        variant="outline"
-                        className={cn(
-                          "flex flex-col h-[120px] px-4 py-3 group/activity hover:border-primary/50",
-                          "justify-center items-center text-center",
-                          "transition-all duration-200 group-hover:translate-y-[-2px]"
-                        )}
-                        onClick={() => setShowActivityLogger(true)}
-                      >
-                        <div className="w-10 h-10 rounded-full bg-green-500/10 flex items-center justify-center mb-2">
-                          <Activity className="w-5 h-5 text-green-500" />
-                        </div>
-                        <div>
-                          <div className="font-medium text-sm">Log Activity</div>
-                          <div className="text-xs text-muted-foreground mt-0.5">
-                            Track your progress
-                          </div>
-                        </div>
-                      </Button>
-                    </div>
-                  </div>
+            <dl className="mt-6 border-2 border-[color:var(--ink)]">
+              {[
+                ["name", user.name],
+                ["email", user.email],
+                ["member since", memberSince],
+                ["conversation rows", "0"],
+              ].map(([label, value]) => (
+                <div
+                  key={label}
+                  className="flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-[color:var(--rule)] px-3 py-2.5 last:border-b-0"
+                >
+                  <dt className="mono text-[color:var(--grey)]">{label}</dt>
+                  <dd className="break-all text-[0.9375rem] font-medium">{value}</dd>
                 </div>
-              </CardContent>
-            </Card>
+              ))}
+            </dl>
 
-            {/* Today's Overview */}
-            <Card className="border-primary/20 bg-card/80 backdrop-blur-sm shadow-sm transition hover:shadow-md md:col-span-2 xl:col-span-2">
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle>Today&apos;s Overview</CardTitle>
-                    <CardDescription>
-                      Your wellness metrics for{" "}
-                      {format(new Date(), "MMMM d, yyyy")}
-                    </CardDescription>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={fetchDailyStats}
-                    className="h-8 w-8"
-                    disabled={refreshingStats}
+            <div className="mt-6 border-2 border-[color:var(--ink)] p-4">
+              <p className="kicker">what is stored where</p>
+              <ul className="mt-2">
+                {[
+                  "Name, email and a bcrypt hash — in the account table.",
+                  "A session token — httpOnly cookie, seven days.",
+                  "Theme and sound choice — this browser only.",
+                  "Messages, check-ins, mood notes — nowhere.",
+                ].map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2 border-b border-dashed border-[color:var(--rule)] py-2 text-[0.875rem] leading-relaxed last:border-b-0"
                   >
-                    <Loader2 className={cn("h-4 w-4", refreshingStats && "animate-spin")} />
-                  </Button>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-3">
-                  {wellnessStats.map((stat) => (
-                    <div
-                      key={stat.title}
-                      className={cn(
-                        "p-4 rounded-lg transition-all duration-200 hover:scale-[1.02]",
-                        stat.bgColor
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <stat.icon className={cn("w-5 h-5", stat.color)} />
-                        <p className="text-sm font-medium">{stat.title}</p>
-                      </div>
-                      <p className="text-2xl font-bold mt-2">{stat.value}</p>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {stat.description}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 text-xs text-muted-foreground text-right">
-                  Last updated: {format(dailyStats.lastUpdated, "h:mm a")}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Chat AI Insights */}
-            <div className="md:col-span-2 xl:col-span-2">
-              <ChatAIInsights
-                sessions={chatSessions}
-                messages={chatMessages}
-                onActionClick={(insight: ChatAIInsight) => {
-                  console.log("Chat AI Insight clicked:", insight);
-                }}
-              />
+                    <span className="mono mt-0.5 shrink-0" aria-hidden="true">
+                      —
+                    </span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
 
-            {/* Chat Insights */}
-            <Card className="border-primary/20 bg-card/80 backdrop-blur-sm shadow-sm transition hover:shadow-md md:col-span-2 xl:col-span-2">
-              <CardHeader>
-                <CardTitle>Chat Insights</CardTitle>
-                <CardDescription>Overview of your conversations</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="p-4 rounded-lg bg-primary/10">
-                    <p className="text-sm text-muted-foreground">Total Chats</p>
-                    <p className="text-2xl font-bold mt-1">{chatInsights.totalSessions}</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-primary/10">
-                    <p className="text-sm text-muted-foreground">Total Messages</p>
-                    <p className="text-2xl font-bold mt-1">{chatInsights.totalMessages}</p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-primary/10">
-                    <p className="text-sm text-muted-foreground">Avg Msgs / Chat</p>
-                    <p className="text-2xl font-bold mt-1">
-                      {chatInsights.avgMessagesPerSession.toFixed(1)}
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-lg bg-primary/10">
-                    <p className="text-sm text-muted-foreground">Last Activity</p>
-                    <p className="text-2xl font-bold mt-1">
-                      {chatInsights.lastActivityAt
-                        ? format(new Date(chatInsights.lastActivityAt), "MMM d, h:mm a")
-                        : "N/A"}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+            <p className="mono mt-4 max-w-[34rem] leading-relaxed text-[color:var(--grey-2)]">
+              {DISCLAIMER}
+            </p>
+          </section>
 
-            {/* Mood Chart */}
-            <div className="md:col-span-2 xl:col-span-4">
-              <MoodSessionsChart />
-            </div>
+          <section className="sheet crop p-5 sm:p-6">
+            <SettingsPanel user={{ name: user.name, email: user.email }} />
+          </section>
+        </div>
 
-            {/* Mood Tracker */}
-            <div className="md:col-span-1 xl:col-span-3">
-              <MoodTracker onMoodUpdate={fetchDailyStats} />
-            </div>
-
-            {/* Activity Logger */}
-            <div className="md:col-span-1 xl:col-span-3">
-              <ActivityLogger onActivityLogged={handleActivityLogged} />
-            </div>
-          </BentoGrid>
-        </Container>
+        <footer className="mono flex flex-wrap justify-between gap-2 border-t-2 border-[color:var(--ink)] pt-3 text-[color:var(--grey-2)]">
+          <span>deleting the account removes the name, email, hash and sessions</span>
+          <span>it cannot remove what was never written down</span>
+        </footer>
       </div>
-
-      {/* Mood Modal */}
-      {showMoodModal && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-background border rounded-lg shadow-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-semibold">Track Your Mood</h2>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowMoodModal(false)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <MoodForm
-                onSubmit={handleMoodSubmit}
-                onSuccess={() => setShowMoodModal(false)}
-                onCancel={() => setShowMoodModal(false)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Activity Logger Modal */}
-      {showActivityLogger && (
-        <div className="fixed inset-0 bg-background/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-background border rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="text-lg font-semibold">Log Activity</h2>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowActivityLogger(false)}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              <ActivityLogger onActivityLogged={handleActivityLogged} />
-            </div>
-          </div>
-        </div>
-      )}
-
-      <footer className="mt-auto">
-        <FooterSection />
-      </footer>
-    </div>
+    </main>
   );
 }
