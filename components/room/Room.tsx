@@ -59,11 +59,7 @@ export default function Room({ user }: { user: { name: string; email: string } }
         </Link>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          <p className="mono hidden items-center gap-2 sm:flex" aria-live="polite">
-            <span
-              className="block size-2 animate-pulse bg-[color:var(--ink)]"
-              aria-hidden="true"
-            />
+          <p className="mono hidden sm:block" aria-live="polite">
             {MOOD_COPY[displayMood].label}
           </p>
           <Link href="/dashboard" className="btn btn--small btn--bare">
@@ -88,13 +84,10 @@ export default function Room({ user }: { user: { name: string; email: string } }
           />
 
           <div className="stage-caption">
-            <div className="min-w-0">
-              <p className="mono font-bold">
-                <span className="sr-only">Blot is </span>
-                {MOOD_COPY[displayMood].label}
-              </p>
-              <p className="kicker mt-0.5 truncate">{MOOD_COPY[displayMood].line}</p>
-            </div>
+            <p className="kicker truncate">
+              <span className="sr-only">Blot is {MOOD_COPY[displayMood].label}. </span>
+              {MOOD_COPY[displayMood].line}
+            </p>
             <div className="controls-row shrink-0">
               <button
                 type="button"
@@ -113,11 +106,11 @@ export default function Room({ user }: { user: { name: string; email: string } }
             </div>
           </div>
 
-          <p className="mono relative z-[1] mt-1.5 text-center text-[color:var(--grey-2)]">
-            {checkIn
-              ? `today's ink: ${checkIn.label} · ${checkIn.value}/100 · tab only`
-              : "poke the blob. it squeaks."}
-          </p>
+          {checkIn && (
+            <p className="mono relative z-[1] mt-1.5 text-center text-[color:var(--grey-2)]">
+              today&apos;s ink: {checkIn.label} · {checkIn.value}/100
+            </p>
+          )}
         </section>
 
         <Receipt userName={user.name} />

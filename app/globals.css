@@ -702,19 +702,12 @@ a {
 }
 
 .receipt-line {
-  display: grid;
-  grid-template-columns: 3.1rem minmax(0, 1fr);
-  gap: 0.75rem;
   padding-block: 0.85rem;
   border-bottom: 1px dashed var(--rule);
 }
 
-.receipt-time {
-  font-family: var(--font-jetbrains), ui-monospace, monospace;
-  font-size: 0.5625rem;
-  letter-spacing: 0.04em;
-  color: var(--grey-2);
-  padding-top: 0.18rem;
+.receipt-line:last-child {
+  border-bottom: 0;
 }
 
 .receipt-who {
@@ -749,16 +742,6 @@ a {
   background: var(--ink);
   vertical-align: -0.12em;
   animation: caret 0.9s steps(1, end) infinite;
-}
-
-.receipt-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding: 0.45rem 1rem;
-  border-top: 1px dashed var(--rule);
-  background: var(--paper-2);
 }
 
 .composer {
@@ -1093,10 +1076,6 @@ a {
 }
 
 @media (max-width: 380px) {
-  .receipt-line {
-    grid-template-columns: 2.6rem minmax(0, 1fr);
-    gap: 0.5rem;
-  }
   .overlay-card {
     padding: 1rem;
   }

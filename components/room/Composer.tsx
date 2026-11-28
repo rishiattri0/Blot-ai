@@ -101,9 +101,8 @@ export default function Composer() {
         </button>
       </form>
 
-      <p className="mono flex flex-wrap items-center justify-between gap-1 border-t border-[color:var(--rule)] px-3 py-1.5 text-[0.5625rem] text-[color:var(--grey-2)]">
-        <span>enter sends · shift+enter breaks a line</span>
-        <span>no transcript is written</span>
+      <p className="mono border-t border-[color:var(--rule)] px-3 py-1.5 text-[0.5625rem] text-[color:var(--grey-2)]">
+        enter to send · nothing is saved · not a doctor
       </p>
     </div>
   );
